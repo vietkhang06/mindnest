@@ -67,7 +67,7 @@
 - Agent tìm trong dữ liệu workspace đã đồng bộ và đính citation; có thể dùng model OpenAI-compatible qua server config hoặc chạy retrieval fallback khi chưa cấu hình model.
 - Draft task chỉ được ghi vào workspace sau khi người dùng duyệt.
 - GitHub connector nhận token fine-grained read-only, mã hóa token ở server và nhập open PR/issue của một repo đã chọn.
-- GitHub signed webhook và digest tóm tắt 24 giờ theo yêu cầu đã có; scheduled polling/notification, Google connectors và digest gửi theo lịch vẫn đang phát triển. Xem [Giai đoạn 5](docs/MINDNEST_PHASE5_AGENT_CONNECTORS.md).
+- GitHub signed webhook, polling định kỳ 15 phút, reminder task/event, notification inbox và digest 24 giờ theo yêu cầu đã có; Google connectors và digest gửi theo lịch vẫn đang phát triển. Xem [Giai đoạn 5](docs/MINDNEST_PHASE5_AGENT_CONNECTORS.md) và [Giai đoạn 6](docs/MINDNEST_PHASE6_AUTOMATION.md).
 
 ## Bắt đầu
 

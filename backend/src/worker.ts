@@ -3,6 +3,7 @@ import { pool } from './db.js';
 import { config } from './config.js';
 import { redis } from './queue.js';
 import { syncGitHub } from './connectors.js';
+import { scanWorkspaceReminders } from './reminders.js';
 
 const worker = new Worker('workspace-sync', async (job) => {
   if (job.name === 'workspace.changed') {
@@ -13,6 +14,14 @@ const worker = new Worker('workspace-sync', async (job) => {
   if (job.name === 'github.webhook.sync') {
     const { workspaceId, actorId } = job.data as { workspaceId: string; actorId: string };
     return await syncGitHub(workspaceId, actorId);
+  }
+  if (job.name === 'github.scheduled.sync') {
+    const { workspaceId, actorId } = job.data as { workspaceId: string; actorId: string };
+    return await syncGitHub(workspaceId, actorId);
+  }
+  if (job.name === 'workspace.reminders.scan') {
+    const { workspaceId } = job.data as { workspaceId: string };
+    return await scanWorkspaceReminders(workspaceId);
   }
   if (job.name === 'maintenance') {
     const result = await pool.query('DELETE FROM idempotency_keys WHERE expires_at < now()');

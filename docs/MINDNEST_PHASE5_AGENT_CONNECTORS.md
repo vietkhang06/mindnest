@@ -69,8 +69,8 @@ Database migration `0003_agent_connectors.sql` tạo integrations, external item
 
 ## Phần còn lại của giai đoạn 5
 
-- Chưa có GitHub App/OAuth install hoặc scheduled polling/notification. Connector dùng PAT read-only, manual sync và webhook tự cấu hình; digest hiện là summary on-demand, chưa gửi theo lịch.
-- Chưa có Google Calendar/Drive/Sheets, connector registry UI tổng quát, per-repository selection nhiều repo, phân trang qua toàn lịch sử hoặc notification.
+- Chưa có GitHub App/OAuth install; connector dùng PAT read-only. Scheduled polling và notification inbox đã được triển khai ở [Giai đoạn 6](MINDNEST_PHASE6_AUTOMATION.md); digest 24 giờ vẫn là summary on-demand, chưa gửi theo lịch.
+- Chưa có Google Calendar/Drive/Sheets, connector registry UI tổng quát, per-repository selection nhiều repo hoặc phân trang qua toàn lịch sử.
 - Model provider chưa được cấu hình trong môi trường hiện tại; fallback retrieval không tự tạo nội dung mới và nói rõ trạng thái đó.
 - Chưa có contract tests/automated security tests cho connector hay kiểm tra workspace isolation đa tài khoản ở CI. Production staging host vẫn chưa được cấp.
 

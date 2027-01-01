@@ -60,15 +60,27 @@ Sản phẩm hướng tới web, desktop (Tauri) và mobile (React Native/Expo),
 
 **Phần đã triển khai:** retrieval theo workspace/RLS và citation, tùy chọn OpenAI-compatible provider, audit run, preview/approve/reject task action, connector GitHub PAT read-only với token mã hóa AES-256-GCM, manual sync open PR/issue và inbox deep-link. API và migration ở `backend/src/agent.ts`, `backend/src/connectors.ts` và `backend/migrations/0003_agent_connectors.sql`; hướng dẫn tại `docs/MINDNEST_PHASE5_AGENT_CONNECTORS.md`.
 
-**Phần còn lại:** tool registry tổng quát; GitHub App/OAuth, scheduled polling/notifications; digest đang tổng hợp theo yêu cầu nhưng chưa gửi theo lịch; Google Calendar; nhiều repo và connector status UX tổng quát.
+**Phần còn lại:** tool registry tổng quát; GitHub App/OAuth; digest gửi theo lịch; Google Calendar; nhiều repo và connector status UX tổng quát.
 
 **Đầu ra:** Agent có citation và fallback rõ ràng khi thiếu model, GitHub inbox có status/deep-link, task action cần duyệt, audit trail, verified webhook và idempotent delivery, digest 24h theo yêu cầu. Digest schedule và connector mở rộng chưa hoàn thành.
 
 **Tiêu chí hoàn tất:** Agent không truy cập chéo workspace; mọi kết luận grounded có citation; side effect external cần approval; webhook replay không nhân đôi dữ liệu. Code path đã được dựng, nhưng chưa có automated workspace-isolation/webhook replay test và staging công khai để xác minh end-to-end.
 
-## Giai đoạn 6 — Phát hành đa nền tảng
+## Giai đoạn 6 — Đồng bộ định kỳ và thông báo tự động
 
-**Đầu vào:** staging ổn định, UX đã duyệt, chính sách privacy/retention và hỗ trợ người dùng.
+**Đầu vào:** GitHub connector và worker BullMQ của giai đoạn 5; task/event đã đồng bộ; timezone workspace.
+
+**Phần việc:** Job Scheduler bền vững qua Redis cho polling GitHub và reminder; notification inbox có RLS, chống trùng, trạng thái đã đọc; polling giao diện và browser notification opt-in.
+
+**Đầu ra:** GitHub sync tự chạy mỗi 15 phút khi repo đã kết nối; due task/event được quét mỗi phút và ghi notification idempotent; bell trong app có unread count, inbox, mark-read; browser notification phát khi app đang mở và đã được người dùng cấp quyền; migration `0005_scheduled_notifications.sql`; worker retry exponential.
+
+**Giới hạn baseline:** Browser notification cần app đang chạy và permission được cấp; push khi app đóng cần Web Push/VAPID hoặc native push ở giai đoạn phát hành. Lịch recurrence daily/weekly/monthly được tính theo timezone workspace. Lịch polling chỉ được tạo khi người dùng xác thực hoặc kết nối repo; nếu Redis bị xóa toàn bộ scheduler metadata, user cần đăng nhập lại để khôi phục reminder schedule, còn GitHub schedule được khôi phục khi worker/API thấy integration đang kết nối.
+
+**Tiêu chí hoàn tất:** API/worker compile; migration áp dụng; scheduler có khóa theo workspace; notification chống tạo trùng; route đọc/đánh dấu đọc giữ workspace isolation; staging Compose vẫn resolve cấu hình.
+
+## Giai đoạn 7 — Phát hành đa nền tảng
+
+**Đầu vào:** staging ổn định, UX đã duyệt, chính sách privacy/retention và hỗ trợ người dùng; automation giai đoạn 6.
 
 **Phần việc:** Tauri desktop, React Native/Expo mobile, push notifications, accessibility, localization QA, performance budgets, crash reporting và release pipeline.
 

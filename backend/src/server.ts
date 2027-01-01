@@ -9,7 +9,7 @@ import rawBodyPlugin from 'fastify-raw-body';
 import { authenticate, clearRefreshCookie, createAccessToken, hashPassword, hashRefreshToken, newRefreshToken, refreshCookieName, setRefreshCookie, verifyPassword, type SessionUser } from './auth.js';
 import { config, corsOrigins } from './config.js';
 import { inWorkspace, pool } from './db.js';
-import { redis, workspaceQueue } from './queue.js';
+import { ensureGitHubSchedule, ensureReminderSchedule, redis, removeGitHubSchedule, workspaceQueue } from './queue.js';
 import { askAgent, createTaskDraft, reviewTaskDraft } from './agent.js';
 import { connectGitHub, connectorStatus, disconnectGitHub, githubDigest, githubInbox, syncGitHub } from './connectors.js';
 
@@ -26,6 +26,24 @@ const allowedKeys = new Set(['mn.notes', 'mn.tasks', 'mn.projects', 'mn.events',
 const entityInput = z.object({ key: z.string().refine((key) => allowedKeys.has(key)), payload: z.unknown(), baseVersion: z.number().int().min(0).optional(), deleted: z.boolean().default(false) });
 const pushInput = z.object({ requestId: z.string().uuid(), changes: z.array(entityInput).min(1).max(32) });
 const sessionOf = (request: { user: SessionUser }) => request.user;
+const schedulerSetup = new Map<string, Promise<void>>();
+const signedIn = async (request: Parameters<typeof authenticate>[0], reply: Parameters<typeof authenticate>[1]) => {
+  await authenticate(request, reply);
+  if (!request.user) return;
+  const user = request.user;
+  let setup = schedulerSetup.get(user.workspaceId);
+  if (!setup) {
+    setup = ensureReminderSchedule(user.workspaceId, user.id).then(async () => {
+      const connected = await inWorkspace(user.workspaceId, async (client) => client.query<{ id: string }>(
+        "SELECT id FROM integrations WHERE workspace_id=$1 AND provider='github' AND status<>'disconnected' LIMIT 1", [user.workspaceId]));
+      if (connected.rows.length) await ensureGitHubSchedule(user.workspaceId, user.id);
+    }).catch((error) => {
+      app.log.error({ err: error, workspaceId: user.workspaceId }, 'reminder scheduler setup failed');
+    });
+    schedulerSetup.set(user.workspaceId, setup);
+  }
+  await setup;
+};
 const sessionBody = (user: SessionUser) => ({ accessToken: createAccessToken(user), expiresIn: config.ACCESS_TOKEN_TTL_SECONDS, user: { id: user.id, email: user.email, displayName: user.displayName, workspaceId: user.workspaceId, role: user.role } });
 const addRefresh = async (user: SessionUser) => {
   const token = newRefreshToken();
@@ -118,22 +136,22 @@ app.post('/api/v1/auth/logout', async (request, reply) => {
   return reply.code(204).send();
 });
 
-app.get('/api/v1/me', { preHandler: authenticate }, async (request) => ({ user: sessionOf(request) }));
+app.get('/api/v1/me', { preHandler: signedIn }, async (request) => ({ user: sessionOf(request) }));
 
-app.post('/api/v1/agent/ask', { preHandler: authenticate, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
+app.post('/api/v1/agent/ask', { preHandler: signedIn, config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request, reply) => {
   const parsed = z.object({ prompt: z.string().trim().min(2).max(2000) }).safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: { code: 'INVALID_PROMPT', message: 'Enter a question between 2 and 2,000 characters.' } });
   try { return await askAgent(sessionOf(request).workspaceId, sessionOf(request).id, parsed.data.prompt); }
   catch (error) { request.log.warn({ code: (error as { code?: string }).code }, 'agent request failed'); throw error; }
 });
 
-app.post('/api/v1/agent/actions', { preHandler: authenticate, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+app.post('/api/v1/agent/actions', { preHandler: signedIn, config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
   const parsed = z.object({ title: z.string().trim().min(1).max(160), project: z.string().trim().max(80).default('Inbox'), dueAt: z.iso.datetime().nullable().optional() }).safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: { code: 'INVALID_ACTION_PREVIEW', message: 'Enter a task title and a valid optional due date.' } });
   return reply.code(201).send(await createTaskDraft(sessionOf(request).workspaceId, sessionOf(request).id, parsed.data.title, parsed.data.project, parsed.data.dueAt ?? null));
 });
 
-app.post('/api/v1/agent/actions/:id/review', { preHandler: authenticate }, async (request, reply) => {
+app.post('/api/v1/agent/actions/:id/review', { preHandler: signedIn }, async (request, reply) => {
   const params = z.object({ id: z.string().uuid() }).safeParse(request.params);
   const body = z.object({ decision: z.enum(['approve','reject']) }).safeParse(request.body);
   if (!params.success || !body.success) return reply.code(400).send({ error: { code: 'INVALID_ACTION_REVIEW', message: 'This action review request is invalid.' } });
@@ -146,21 +164,50 @@ app.post('/api/v1/agent/actions/:id/review', { preHandler: authenticate }, async
   return result;
 });
 
-app.get('/api/v1/connectors', { preHandler: authenticate }, async (request) => ({ connectors: await connectorStatus(sessionOf(request).workspaceId) }));
-app.get('/api/v1/connectors/github/inbox', { preHandler: authenticate }, async (request) => ({ items: await githubInbox(sessionOf(request).workspaceId) }));
-app.get('/api/v1/connectors/github/digest', { preHandler: authenticate }, async (request) => ({ digest: await githubDigest(sessionOf(request).workspaceId) }));
-app.post('/api/v1/connectors/github/connect', { preHandler: authenticate, config: { rateLimit: { max: 6, timeWindow: '1 hour' } } }, async (request, reply) => {
+app.get('/api/v1/connectors', { preHandler: signedIn }, async (request) => ({ connectors: await connectorStatus(sessionOf(request).workspaceId) }));
+app.get('/api/v1/connectors/github/inbox', { preHandler: signedIn }, async (request) => ({ items: await githubInbox(sessionOf(request).workspaceId) }));
+app.get('/api/v1/connectors/github/digest', { preHandler: signedIn }, async (request) => ({ digest: await githubDigest(sessionOf(request).workspaceId) }));
+app.post('/api/v1/connectors/github/connect', { preHandler: signedIn, config: { rateLimit: { max: 6, timeWindow: '1 hour' } } }, async (request, reply) => {
   const parsed = z.object({ token: z.string().min(30).max(300), repository: z.string().trim().min(3).max(201) }).safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: { code: 'INVALID_CONNECTOR_INPUT', message: 'Enter a GitHub token and repository in owner/name format.' } });
   const user = sessionOf(request);
-  try { return reply.code(201).send(await connectGitHub(user.workspaceId, user.id, parsed.data.token, parsed.data.repository)); }
+  try {
+    const connected = await connectGitHub(user.workspaceId, user.id, parsed.data.token, parsed.data.repository);
+    await ensureGitHubSchedule(user.workspaceId, user.id);
+    return reply.code(201).send(connected);
+  }
   catch (error) { request.log.warn({ code: (error as { code?: string }).code }, 'github connector setup failed'); throw error; }
 });
-app.post('/api/v1/connectors/github/sync', { preHandler: authenticate, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (request, reply) => {
+app.post('/api/v1/connectors/github/sync', { preHandler: signedIn, config: { rateLimit: { max: 12, timeWindow: '1 minute' } } }, async (request, reply) => {
   try { return await syncGitHub(sessionOf(request).workspaceId, sessionOf(request).id); }
   catch (error) { request.log.warn({ code: (error as { code?: string }).code }, 'github connector sync failed'); throw error; }
 });
-app.delete('/api/v1/connectors/github', { preHandler: authenticate }, async (request) => disconnectGitHub(sessionOf(request).workspaceId, sessionOf(request).id));
+app.delete('/api/v1/connectors/github', { preHandler: signedIn }, async (request) => {
+  const user = sessionOf(request);
+  const result = await disconnectGitHub(user.workspaceId, user.id);
+  await removeGitHubSchedule(user.workspaceId);
+  return result;
+});
+
+app.get('/api/v1/notifications', { preHandler: signedIn }, async (request) => inWorkspace(sessionOf(request).workspaceId, async (client) => {
+  const result = await client.query<{ id: string; kind: string; title: string; body: string; target_url: string | null; scheduled_for: Date; created_at: Date; read_at: Date | null }>(
+    'SELECT id,kind,title,body,target_url,scheduled_for,created_at,read_at FROM notifications WHERE workspace_id=$1 ORDER BY created_at DESC LIMIT 50', [sessionOf(request).workspaceId]);
+  const unread = await client.query<{ count: string }>('SELECT count(*)::text AS count FROM notifications WHERE workspace_id=$1 AND read_at IS NULL', [sessionOf(request).workspaceId]);
+  return { items: result.rows, unreadCount: Number(unread.rows[0]?.count || 0) };
+}));
+app.post('/api/v1/notifications/:id/read', { preHandler: signedIn }, async (request, reply) => {
+  const params = z.object({ id: z.uuid() }).safeParse(request.params);
+  if (!params.success) return reply.code(400).send({ error: { code: 'INVALID_NOTIFICATION_ID', message: 'Notification id is invalid.' } });
+  return inWorkspace(sessionOf(request).workspaceId, async (client) => {
+    const result = await client.query('UPDATE notifications SET read_at=COALESCE(read_at,now()) WHERE workspace_id=$1 AND id=$2 RETURNING id,read_at', [sessionOf(request).workspaceId, params.data.id]);
+    if (!result.rows[0]) return reply.code(404).send({ error: { code: 'NOTIFICATION_NOT_FOUND', message: 'Notification was not found.' } });
+    return { notification: result.rows[0] };
+  });
+});
+app.post('/api/v1/notifications/read-all', { preHandler: signedIn }, async (request) => inWorkspace(sessionOf(request).workspaceId, async (client) => {
+  const result = await client.query('UPDATE notifications SET read_at=now() WHERE workspace_id=$1 AND read_at IS NULL', [sessionOf(request).workspaceId]);
+  return { updated: result.rowCount ?? 0 };
+}));
 
 app.post('/api/v1/webhooks/github/:workspaceId', { config: { rawBody: true }, bodyLimit: 1_100_000 }, async (request, reply) => {
   const secret = config.GITHUB_WEBHOOK_SECRET;
@@ -201,7 +248,7 @@ app.post('/api/v1/webhooks/github/:workspaceId', { config: { rawBody: true }, bo
   return reply.code(202).send({ accepted: true, duplicate: !event.newDelivery });
 });
 
-app.get('/api/v1/sync/pull', { preHandler: authenticate }, async (request, reply) => {
+app.get('/api/v1/sync/pull', { preHandler: signedIn }, async (request, reply) => {
   const query = z.object({ cursor: z.string().regex(/^\d+$/).default('0'), limit: z.coerce.number().int().min(1).max(500).default(200) }).safeParse(request.query);
   if (!query.success) return reply.code(400).send({ error: { code: 'INVALID_CURSOR', message: 'Invalid sync cursor.' } });
   const { cursor, limit } = query.data;
@@ -215,7 +262,7 @@ app.get('/api/v1/sync/pull', { preHandler: authenticate }, async (request, reply
   return { changes: rows.map((row) => ({ cursor: row.seq, key: row.entity_key, version: Number(row.version), payload: row.payload, deleted: row.deleted, updatedAt: row.created_at })), cursor: nextCursor, hasMore: rows.length === limit };
 });
 
-app.post('/api/v1/sync/push', { preHandler: authenticate }, async (request, reply) => {
+app.post('/api/v1/sync/push', { preHandler: signedIn }, async (request, reply) => {
   const parsed = pushInput.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: { code: 'INVALID_SYNC_BATCH', message: parsed.error.issues[0]?.message ?? 'Invalid sync batch.' } });
   for (const change of parsed.data.changes) {
