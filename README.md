@@ -5,6 +5,7 @@
 
   <p>
     <a href="#tổng-quan"><img src="https://img.shields.io/badge/status-active%20development-8CB31D?style=for-the-badge" alt="Active development" /></a>
+    <a href="https://github.com/vietkhang06/mindnest/actions/workflows/backend-ci.yml"><img src="https://github.com/vietkhang06/mindnest/actions/workflows/backend-ci.yml/badge.svg" alt="Backend CI status" /></a>
     <img src="https://img.shields.io/badge/UI-Vietnamese%20%7C%20English%20%7C%20Chinese-90AE92?style=for-the-badge" alt="Vietnamese, English, Chinese" />
     <img src="https://img.shields.io/badge/API-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript API" />
     <img src="https://img.shields.io/badge/data-PostgreSQL%20%2B%20Redis-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL and Redis" />
