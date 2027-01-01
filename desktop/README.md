@@ -1,32 +1,29 @@
 # mindNest Desktop (Tauri)
 
-Windows desktop shell for the existing mindNest workspace. It embeds `app/mindnest` directly, so the packaged client does not need a local web server or a JavaScript framework runtime.
+Ứng dụng desktop Windows cho workspace mindNest. Tauri đóng gói trực tiếp `app/mindnest`, không cần chạy web server cục bộ hoặc runtime JavaScript riêng.
 
-## Requirements
+## Yêu cầu
 
 - Windows 10/11, x64
 - Node.js 22+
-- Rust stable with the MSVC target
-- Microsoft C++ Build Tools and WebView2 Runtime
+- Rust stable với target MSVC
+- Microsoft C++ Build Tools và WebView2 Runtime
 
-## Develop and build
+## Phát triển và build
 
 ```powershell
 Set-Location desktop
 npm ci
 npm run dev
-```
-
-Create Windows installers:
-
-```powershell
 npm run build
 ```
 
-The output is under `desktop/src-tauri/target/release/bundle/` (NSIS installer and MSI). To use cross-device sync, run the local backend or set the API address from the app's Sync dialog to a reachable HTTPS staging/production endpoint. On first launch, the desktop shell defaults to `http://127.0.0.1:38701/api/v1`.
+Installer NSIS và MSI nằm trong `desktop/src-tauri/target/release/bundle/`. Đồng bộ đa thiết bị cần backend cục bộ hoặc API staging/production qua HTTPS. Lần chạy đầu, ứng dụng dùng `http://127.0.0.1:38701/api/v1`.
 
-## Security and scope
+## Bảo mật
 
-- The Tauri shell enables no filesystem, shell, updater, or arbitrary IPC plugin permissions. It has one resizable main window and a restrictive Content Security Policy.
-- Notes and preferences continue to use the current browser-compatible local persistence. API credentials stay in the existing sync client memory/cookie flow; the desktop shell does not add token storage.
-- Existing dashboard modules and canvas/editor code remain shared with web. This is the first desktop packaging baseline; signed installers, auto-update, native notification integration, keychain storage, crash telemetry, and release signing are later tasks.
+- Access token của phiên desktop được lưu qua Windows Credential Manager bằng lệnh Rust của Tauri; không ghi access token vào `localStorage`.
+- Refresh token tiếp tục nằm trong cookie `HttpOnly` của WebView. Khi đăng xuất, ứng dụng gọi API thu hồi cookie và xóa access token trong Credential Manager.
+- Nếu Credential Manager không dùng được, ứng dụng báo rõ và giữ access token chỉ trong bộ nhớ phiên hiện tại.
+- Tauri không cấp quyền filesystem, shell hoặc updater. CSP giới hạn script và kết nối mạng.
+- Ghi chú và tùy chọn vẫn dùng lưu trữ cục bộ tương thích trình duyệt.
