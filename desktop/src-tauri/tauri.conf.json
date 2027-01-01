@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "mindNest",
+  "version": "0.1.0",
+  "identifier": "com.mindnest.desktop",
+  "build": {
+    "frontendDist": "../../app/mindnest"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "mindNest",
+        "width": 1440,
+        "height": 960,
+        "minWidth": 380,
+        "minHeight": 620,
+        "resizable": true,
+        "fullscreen": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost data:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:38701 https:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi"],
+    "icon": ["icons/icon.ico"],
+    "category": "Productivity",
+    "shortDescription": "A calm space for ideas, learning, and meaningful work",
+    "longDescription": "mindNest brings linked notes, knowledge maps, projects, learning, and calendar into one focused workspace."
+  }
+}

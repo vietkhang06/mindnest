@@ -60,7 +60,7 @@
 - API TypeScript/Fastify với PostgreSQL, RLS theo workspace và Redis/BullMQ cho job nền.
 - Đồng bộ offline-first với outbox, delta cursor, idempotency, version và xử lý xung đột.
 - Staging Compose có Caddy HTTPS, health checks, giới hạn tài nguyên và secret file.
-- Mục tiêu nền tảng: web app, desktop app bằng Tauri và mobile app.
+- Workspace dùng chung trên web; desktop Windows đang có gói Tauri alpha. Mobile app vẫn ở roadmap.
 
 ### AI Agent và GitHub
 
@@ -71,13 +71,21 @@
 
 ## Bắt đầu
 
-### Chạy ứng dụng desktop hiện tại (Windows)
+### Chạy mindNest Desktop (Windows, Tauri alpha)
 
-1. Cài Windows 10/11 cùng Microsoft Edge hoặc Google Chrome bản hiện đại.
-2. Chạy `LeafStudy.cmd` ở thư mục dự án.
-3. Mở `Read-with-LeafStudy.pdf` hoặc PDF của bạn từ màn hình đọc.
+Yêu cầu Node.js 22+, Rust stable/MSVC, Microsoft C++ Build Tools và WebView2 Runtime.
 
-Ứng dụng desktop hiện dùng cửa sổ app của Edge/Chrome cùng máy chủ tệp tĩnh trên loopback. Tài liệu và dữ liệu học tập được giữ trên thiết bị.
+Chạy bản phát triển hoặc đóng gói installer:
+
+```powershell
+Set-Location desktop
+npm ci
+npm run dev
+# Tạo NSIS .exe và MSI Windows
+npm run build
+```
+
+Installer build ra tại `desktop/src-tauri/target/release/bundle/`. Để đồng bộ đa thiết bị, khởi chạy backend local hoặc đổi API endpoint trong hộp thoại đồng bộ sang host HTTPS của bạn. App mặc định dùng `http://127.0.0.1:38701/api/v1`. Trình đọc PDF LeafStudy cũ vẫn có thể mở riêng bằng `LeafStudy.cmd`.
 
 ### Chạy backend local
 
@@ -118,7 +126,7 @@ Secret do script tạo nằm dưới `backend/secrets/staging/` và bị Git ign
 
 ```mermaid
 flowchart LR
-  U[Web / Desktop / Mobile] -->|HTTPS| C[Caddy edge]
+  U[Web / Tauri Desktop / Mobile] -->|HTTPS| C[Caddy edge]
   C --> W[TypeScript API · Fastify]
   W --> P[(PostgreSQL · workspace RLS)]
   W --> R[(Redis · BullMQ)]
@@ -130,6 +138,8 @@ flowchart LR
 | Thành phần | Vai trò |
 | --- | --- |
 | `app/mindnest/` | Giao diện workspace hiện tại, responsive desktop/mobile |
+| `desktop/src-tauri/` | Cửa sổ Tauri, CSP, icon và Windows installer config |
+| `.github/workflows/desktop-windows.yml` | Build installer Windows và upload artifact CI |
 | `app/` | Trình đọc PDF và công cụ học ngoại ngữ LeafStudy |
 | `backend/src/` | API, xác thực, đồng bộ, worker và provisioning |
 | `backend/migrations/` | Schema PostgreSQL và RLS |
@@ -154,8 +164,9 @@ Chi tiết API, đồng bộ, staging và vận hành nằm trong [tài liệu b
 | 2 · Ghi chú và sơ đồ tri thức | Hoàn thành bản prototype |
 | 3 · Dự án, lịch và học tập | Hoàn thành bản prototype |
 | 4 · API và đồng bộ đa thiết bị | Backend local và staging config đã dựng; chưa deploy staging công khai |
-| 5 · AI Agent và connectors | Chưa bắt đầu |
-| 6 · Desktop/mobile native và release | Chưa bắt đầu |
+| 5 · AI Agent và GitHub connector | Đã có baseline; Google/OAuth còn lại |
+| 6 · Đồng bộ định kỳ và notifications | Đã có polling, reminder và inbox; Web Push còn lại |
+| 7 · Desktop/mobile native và release | Tauri Windows alpha + NSIS/MSI; mobile và ký phát hành còn lại |
 
 ## Đóng góp
 

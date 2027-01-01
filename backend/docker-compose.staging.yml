@@ -7,7 +7,7 @@ x-app-environment: &app_environment
   REDIS_URL_FILE: /run/secrets/redis_url
   ACCESS_TOKEN_TTL_SECONDS: 900
   REFRESH_TOKEN_TTL_DAYS: 30
-  CORS_ORIGINS: https://${MINDNEST_DOMAIN:?Set MINDNEST_DOMAIN in .env.staging}
+  CORS_ORIGINS: https://${MINDNEST_DOMAIN:?Set MINDNEST_DOMAIN in .env.staging},http://tauri.localhost,tauri://localhost
   AGENT_API_URL: ${AGENT_API_URL:-https://api.openai.com/v1/chat/completions}
   AGENT_MODEL: ${AGENT_MODEL:-replace-with-model-id}
 

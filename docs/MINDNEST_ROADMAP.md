@@ -78,13 +78,13 @@ Sản phẩm hướng tới web, desktop (Tauri) và mobile (React Native/Expo),
 
 **Tiêu chí hoàn tất:** API/worker compile; migration áp dụng; scheduler có khóa theo workspace; notification chống tạo trùng; route đọc/đánh dấu đọc giữ workspace isolation; staging Compose vẫn resolve cấu hình.
 
-## Giai đoạn 7 — Phát hành đa nền tảng
+## Giai đoạn 7 — Phát hành đa nền tảng (đang triển khai desktop Tauri)
 
 **Đầu vào:** staging ổn định, UX đã duyệt, chính sách privacy/retention và hỗ trợ người dùng; automation giai đoạn 6.
 
-**Phần việc:** Tauri desktop, React Native/Expo mobile, push notifications, accessibility, localization QA, performance budgets, crash reporting và release pipeline.
+**Phần việc:** Tauri desktop, React Native/Expo mobile, push notifications, accessibility, localization QA, performance budgets, crash reporting và release pipeline. Desktop Windows Tauri alpha đã có tại `desktop/`.
 
-**Đầu ra:** bản beta desktop/mobile, hướng dẫn cài đặt, quy trình cập nhật, dashboard telemetry và kế hoạch rollback.
+**Đầu ra:** Tauri shell embed `app/mindnest` trực tiếp; release NSIS/MSI Windows; icon và CSP; CI workflow tạo artifact installer; tài liệu tại `docs/MINDNEST_PHASE7_TAURI_DESKTOP.md`. Mobile beta, ký installer, auto-update, telemetry và rollback còn lại.
 
 **Tiêu chí hoàn tất:** smoke test trên thiết bị thật; cài/cập nhật/rollback được; app phục hồi sau offline; RAM, startup và thao tác chính đạt ngưỡng đã đo và chốt.
 

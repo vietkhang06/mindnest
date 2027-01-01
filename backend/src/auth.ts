@@ -62,15 +62,15 @@ export const newRefreshToken = () => randomBytes(48).toString('base64url');
 export const hashRefreshToken = (value: string) => createHash('sha256').update(value).digest('hex');
 export const refreshCookieName = 'mn_refresh';
 
-export function setRefreshCookie(reply: FastifyReply, token: string, days = config.REFRESH_TOKEN_TTL_DAYS): void {
+export function setRefreshCookie(reply: FastifyReply, token: string, days = config.REFRESH_TOKEN_TTL_DAYS, crossSiteDesktop = false): void {
   reply.setCookie(refreshCookieName, token, {
-    httpOnly: true, sameSite: 'lax', secure: config.NODE_ENV === 'production', path: '/api/v1/auth',
+    httpOnly: true, sameSite: crossSiteDesktop ? 'none' : 'lax', secure: crossSiteDesktop || config.NODE_ENV === 'production', path: '/api/v1/auth',
     maxAge: days * 24 * 60 * 60,
   });
 }
 
-export function clearRefreshCookie(reply: FastifyReply): void {
-  reply.clearCookie(refreshCookieName, { httpOnly: true, sameSite: 'lax', secure: config.NODE_ENV === 'production', path: '/api/v1/auth' });
+export function clearRefreshCookie(reply: FastifyReply, crossSiteDesktop = false): void {
+  reply.clearCookie(refreshCookieName, { httpOnly: true, sameSite: crossSiteDesktop ? 'none' : 'lax', secure: crossSiteDesktop || config.NODE_ENV === 'production', path: '/api/v1/auth' });
 }
 
 export async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {

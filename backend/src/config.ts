@@ -17,7 +17,7 @@ const schema = z.object({
   GITHUB_WEBHOOK_SECRET: z.string().min(20).optional(),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
-  CORS_ORIGINS: z.string().default('http://127.0.0.1:38467,http://localhost:38467'),
+  CORS_ORIGINS: z.string().default('http://127.0.0.1:38467,http://localhost:38467,http://tauri.localhost,tauri://localhost'),
 });
 
 export const config = schema.parse({ ...process.env, DATABASE_URL:envValue('DATABASE_URL'), REDIS_URL:envValue('REDIS_URL'), ACCESS_TOKEN_SECRET:envValue('ACCESS_TOKEN_SECRET'), AGENT_API_KEY:envValue('AGENT_API_KEY') || undefined, CONNECTOR_ENCRYPTION_KEY:envValue('CONNECTOR_ENCRYPTION_KEY') || undefined, GITHUB_WEBHOOK_SECRET:envValue('GITHUB_WEBHOOK_SECRET') || undefined });

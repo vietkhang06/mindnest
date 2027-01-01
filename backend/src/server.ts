@@ -26,6 +26,7 @@ const allowedKeys = new Set(['mn.notes', 'mn.tasks', 'mn.projects', 'mn.events',
 const entityInput = z.object({ key: z.string().refine((key) => allowedKeys.has(key)), payload: z.unknown(), baseVersion: z.number().int().min(0).optional(), deleted: z.boolean().default(false) });
 const pushInput = z.object({ requestId: z.string().uuid(), changes: z.array(entityInput).min(1).max(32) });
 const sessionOf = (request: { user: SessionUser }) => request.user;
+const isTauriOrigin = (request: { headers: { origin?: string } }) => request.headers.origin === 'http://tauri.localhost' || request.headers.origin === 'tauri://localhost';
 const schedulerSetup = new Map<string, Promise<void>>();
 const signedIn = async (request: Parameters<typeof authenticate>[0], reply: Parameters<typeof authenticate>[1]) => {
   await authenticate(request, reply);
@@ -78,7 +79,7 @@ app.post('/api/v1/auth/register', { config: { rateLimit: { max: 8, timeWindow: '
     await client.query("INSERT INTO memberships(workspace_id,user_id,role) VALUES($1,$2,'owner')", [workspaceId, userId]);
     await client.query('COMMIT');
     const user: SessionUser = { id: userId, email: email.toLowerCase(), displayName, workspaceId, role: 'owner' };
-    setRefreshCookie(reply, await addRefresh(user));
+    setRefreshCookie(reply, await addRefresh(user), undefined, isTauriOrigin(request));
     return reply.code(201).send(sessionBody(user));
   } catch (error) {
     await client.query('ROLLBACK');
@@ -98,7 +99,7 @@ app.post('/api/v1/auth/login', { config: { rateLimit: { max: 12, timeWindow: '15
   const row = result.rows[0];
   if (!row || !(await verifyPassword(parsed.data.password, row.password_hash))) return reply.code(401).send({ error: { code: 'BAD_CREDENTIALS', message: 'Email or password is incorrect.' } });
   const user: SessionUser = { id: row.id, email: row.email, displayName: row.display_name, workspaceId: row.workspace_id, role: row.role };
-  setRefreshCookie(reply, await addRefresh(user));
+  setRefreshCookie(reply, await addRefresh(user), undefined, isTauriOrigin(request));
   return sessionBody(user);
 });
 
@@ -113,14 +114,14 @@ app.post('/api/v1/auth/refresh', async (request, reply) => {
     const result = await client.query<{ user_id: string; workspace_id: string }>(
       'SELECT user_id,workspace_id FROM refresh_sessions WHERE token_hash=$1 AND revoked_at IS NULL AND expires_at>now() FOR UPDATE', [hashRefreshToken(oldToken)]);
     const row = result.rows[0];
-    if (!row) { await client.query('ROLLBACK'); clearRefreshCookie(reply); return reply.code(401).send({ error: { code: 'REFRESH_EXPIRED', message: 'Sign in again.' } }); }
+    if (!row) { await client.query('ROLLBACK'); clearRefreshCookie(reply, isTauriOrigin(request)); return reply.code(401).send({ error: { code: 'REFRESH_EXPIRED', message: 'Sign in again.' } }); }
     await client.query('UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1', [hashRefreshToken(oldToken)]);
     await client.query('INSERT INTO refresh_sessions(user_id,workspace_id,token_hash,expires_at) VALUES($1,$2,$3,now()+($4 * interval \'1 day\'))', [row.user_id, row.workspace_id, hashRefreshToken(nextToken), config.REFRESH_TOKEN_TTL_DAYS]);
     const userResult = await client.query<{ email: string; display_name: string; role: string }>('SELECT u.email,u.display_name,m.role FROM users u JOIN memberships m ON m.user_id=u.id AND m.workspace_id=$2 WHERE u.id=$1', [row.user_id, row.workspace_id]);
     await client.query('COMMIT');
     const profile = userResult.rows[0];
-    if (!profile) { clearRefreshCookie(reply); return reply.code(401).send({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Account is no longer available.' } }); }
-    setRefreshCookie(reply, nextToken);
+    if (!profile) { clearRefreshCookie(reply, isTauriOrigin(request)); return reply.code(401).send({ error: { code: 'ACCOUNT_UNAVAILABLE', message: 'Account is no longer available.' } }); }
+    setRefreshCookie(reply, nextToken, undefined, isTauriOrigin(request));
     return sessionBody({ id: row.user_id, email: profile.email, displayName: profile.display_name, workspaceId: row.workspace_id, role: profile.role });
   } catch (error) {
     await client.query('ROLLBACK'); request.log.error(error);
@@ -132,7 +133,7 @@ app.post('/api/v1/auth/logout', async (request, reply) => {
   if (request.headers.origin && !corsOrigins.has(request.headers.origin)) return reply.code(403).send({ error: { code: 'ORIGIN_FORBIDDEN', message: 'Request origin is not allowed.' } });
   const token = request.cookies[refreshCookieName];
   if (token) await pool.query('UPDATE refresh_sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL', [hashRefreshToken(token)]);
-  clearRefreshCookie(reply);
+  clearRefreshCookie(reply, isTauriOrigin(request));
   return reply.code(204).send();
 });
 
