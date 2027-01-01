@@ -1,0 +1,1 @@
+CREATE ROLE mindnest_app LOGIN PASSWORD 'mindnest_app_dev' NOSUPERUSER NOBYPASSRLS;

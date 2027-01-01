@@ -1,0 +1,75 @@
+/* mindNest design tokens — Stage 0 */
+:root {
+  color-scheme: dark;
+  --bg: #0A0C09;
+  --side: #11140F;
+  --surface: #1B1F1A;
+  --surface2: #22271F;
+  --surface3: #2B3126;
+  --line: #343B2F;
+  --text: #F2F2E9;
+  --muted: #B1B5A8;
+  --subtle: #899080;
+  --accent: #8CB31D;
+  --accent-strong: #9BC52A;
+  --accent-deep: #2D3F0E;
+  --accent-soft: #2D3F0E;
+  --accent-secondary: #BECF99;
+  --lime: var(--accent);
+  --lime-bright: var(--accent-strong);
+  --forest: var(--accent-deep);
+  --lime-soft: var(--accent-soft);
+  --yellow: var(--highlight);
+  --highlight: #DCE4AB;
+  --warning: #D7BD55;
+  --danger: #D57C72;
+  --success: #8CB31D;
+  --shadow: 0 18px 48px #0005;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --motion-fast: 140ms;
+  --motion-normal: 220ms;
+  --motion-slow: 320ms;
+  --ease-standard: cubic-bezier(.2,.75,.25,1);
+  --font-body: Inter, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F7F7F0;
+  --side: #F0F1E8;
+  --surface: #FCFCF6;
+  --surface2: #F3F4EB;
+  --surface3: #E9ECDD;
+  --line: #DDE1D1;
+  --text: #20261D;
+  --muted: #68715F;
+  --subtle: #858D7C;
+  --accent: #607F16;
+  --accent-strong: #6D8E1A;
+  --accent-deep: #90AE92;
+  --accent-soft: #E9EEDB;
+  --accent-secondary: #BECF99;
+  --lime: var(--accent);
+  --lime-bright: var(--accent-strong);
+  --forest: #E6EBD4;
+  --lime-soft: var(--accent-soft);
+  --yellow: #F1EBAB;
+  --highlight: #DCE4AB;
+  --warning: #8C7627;
+  --danger: #A94D42;
+  --success: #52752B;
+  --shadow: 0 16px 42px #29331312;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-normal: 0ms; --motion-slow: 0ms; }
+}

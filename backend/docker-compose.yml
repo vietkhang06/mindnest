@@ -1,0 +1,29 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: mindnest
+      POSTGRES_USER: mindnest
+      POSTGRES_PASSWORD: mindnest_dev
+    ports: ["127.0.0.1:54329:5432"]
+    volumes:
+      - "mindnest_pg:/var/lib/postgresql/data"
+      - "./init/01-local-app-role.sql:/docker-entrypoint-initdb.d/01-local-app-role.sql:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindnest -d mindnest"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6387:6379"]
+    volumes: ["mindnest_redis:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  mindnest_pg:
+  mindnest_redis:

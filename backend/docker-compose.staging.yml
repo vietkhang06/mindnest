@@ -1,0 +1,174 @@
+x-app-environment: &app_environment
+  NODE_ENV: production
+  HOST: 0.0.0.0
+  PORT: 38701
+  TRUST_PROXY: 172.30.0.2/32
+  DATABASE_URL_FILE: /run/secrets/database_url
+  REDIS_URL_FILE: /run/secrets/redis_url
+  ACCESS_TOKEN_TTL_SECONDS: 900
+  REFRESH_TOKEN_TTL_DAYS: 30
+  CORS_ORIGINS: https://${MINDNEST_DOMAIN:?Set MINDNEST_DOMAIN in .env.staging}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mindnest
+      POSTGRES_USER: mindnest
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+    command: ["postgres", "-c", "max_connections=80", "-c", "shared_buffers=256MB", "-c", "password_encryption=scram-sha-256"]
+    volumes:
+      - staging_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindnest -d mindnest"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    mem_limit: 1g
+    security_opt: ["no-new-privileges:true"]
+    secrets: [postgres_admin_password]
+    networks: [stage]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "REDIS_PASSWORD=$$(cat /run/secrets/redis_password); exec gosu redis redis-server --appendonly yes --appendfsync everysec --save 60 1000 --maxmemory 128mb --maxmemory-policy noeviction --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - staging_redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis_password) redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 192m
+    security_opt: ["no-new-privileges:true"]
+    secrets: [redis_password]
+    networks: [stage]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mindnest-api:staging
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app_environment
+      ACCESS_TOKEN_SECRET_FILE: /run/secrets/access_token_secret
+    command: ["node", "dist/server.js"]
+    expose: ["38701"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:38701/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 4s
+      retries: 5
+      start_period: 20s
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    cap_drop: ["ALL"]
+    secrets: [database_url,redis_url,access_token_secret]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    pids_limit: 128
+    networks:
+      stage:
+        ipv4_address: 172.30.0.3
+
+  worker:
+    image: mindnest-api:staging
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *app_environment
+    command: ["node", "dist/worker.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    read_only: true
+    tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 320m
+    pids_limit: 96
+    networks: [stage]
+
+  migrate:
+    image: mindnest-api:staging
+    profiles: ["ops"]
+    environment:
+      MIGRATION_DATABASE_URL_FILE: /run/secrets/migration_database_url
+    command: ["node", "dist/migrate.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    secrets: [migration_database_url]
+    networks: [stage]
+
+  provision-runtime-role:
+    image: mindnest-api:staging
+    profiles: ["ops"]
+    environment:
+      MIGRATION_DATABASE_URL_FILE: /run/secrets/migration_database_url
+      APP_DATABASE_PASSWORD_FILE: /run/secrets/app_database_password
+    command: ["node", "dist/provision-runtime-role.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    secrets: [migration_database_url,app_database_password]
+    networks: [stage]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      MINDNEST_DOMAIN: ${MINDNEST_DOMAIN:?Set MINDNEST_DOMAIN in .env.staging}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../app/mindnest:/srv/mindnest:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    cap_drop: ["ALL"]
+    cap_add: ["NET_BIND_SERVICE"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    networks:
+      stage:
+        ipv4_address: 172.30.0.2
+
+volumes:
+  staging_pg:
+  staging_redis:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  postgres_admin_password:
+    file: ./secrets/staging/postgres_admin_password
+  app_database_password:
+    file: ./secrets/staging/app_database_password
+  redis_password:
+    file: ./secrets/staging/redis_password
+  access_token_secret:
+    file: ./secrets/staging/access_token_secret
+  database_url:
+    file: ./secrets/staging/database_url
+  redis_url:
+    file: ./secrets/staging/redis_url
+  migration_database_url:
+    file: ./secrets/staging/migration_database_url
+
+networks:
+  stage:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

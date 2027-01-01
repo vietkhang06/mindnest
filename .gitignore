@@ -1,0 +1,39 @@
+# Local app/browser profiles and generated preview sessions
+tmp*/
+**/tmp*/
+tmp-*
+.runtime/
+**/.runtime/
+
+# Dependencies and build output
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
+
+# Local configuration, credentials, logs, and backups
+.env
+.env.*
+!.env.example
+!.env.staging.example
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.staging.example
+secrets/
+**/secrets/
+backups/
+**/backups/
+*.log
+*.dump
+*.pid
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.user
+*.suo
