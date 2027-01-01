@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use tauri_plugin_updater::UpdaterExt;
 
 static CREDENTIAL_LOCK: Mutex<()> = Mutex::new(());
 
@@ -50,13 +51,45 @@ fn credential_delete_access_token() -> Result<(), String> {
     }
 }
 
+#[tauri::command]
+async fn check_for_update(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    let update = app
+        .updater()
+        .map_err(|error| error.to_string())?
+        .check()
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(update.map(|update| update.version))
+}
+
+#[tauri::command]
+async fn install_desktop_update(app: tauri::AppHandle) -> Result<(), String> {
+    let update = app
+        .updater()
+        .map_err(|error| error.to_string())?
+        .check()
+        .await
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "No desktop update is available.".to_string())?;
+
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| error.to_string())?;
+    app.restart();
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             credential_get_access_token,
             credential_set_access_token,
             credential_delete_access_token,
+            check_for_update,
+            install_desktop_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running mindNest desktop");

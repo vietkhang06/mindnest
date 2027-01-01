@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "mindNest",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "com.mindnest.desktop",
   "build": {
     "frontendDist": "../../app/mindnest"
@@ -32,5 +32,12 @@
     "category": "Productivity",
     "shortDescription": "A calm space for ideas, learning, and meaningful work",
     "longDescription": "mindNest brings linked notes, knowledge maps, projects, learning, and calendar into one focused workspace."
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE4ODk0Q0UwMkE0MDExNDUKUldSRkVVQXE0RXlKcUdjMHZBUE5UYjBDUnJuVzFHUlRLLzdLcG1sM3dJN0NBTjZQeXRydjJ5VjAK",
+      "endpoints": ["https://github.com/vietkhang06/mindnest/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

@@ -21,14 +21,19 @@
   }
 
   function nativeNotify(item) {
-    if (!('Notification' in window) || Notification.permission !== 'granted' || localStorage.getItem('mn.reminders') !== 'on') return;
+    if (localStorage.getItem('mn.reminders') !== 'on') return;
     const seen = JSON.parse(localStorage.getItem('mn.notificationSeen') || '{}');
     if (seen[item.id]) return;
     seen[item.id] = Date.now();
     for (const [id, at] of Object.entries(seen)) if (Date.now() - at > 7 * 86400_000) delete seen[id];
     localStorage.setItem('mn.notificationSeen', JSON.stringify(seen));
-    const notification = new Notification(item.kind === 'task' ? t('task') : item.kind === 'event' ? t('event') : t('github'), { body: item.title, tag: item.id, silent: true });
-    notification.onclick = () => { window.focus(); if (item.target_url) location.hash = item.target_url; notification.close(); };
+    const title = item.kind === 'task' ? t('task') : item.kind === 'event' ? t('event') : t('github');
+    if (window.mindNestDesktop?.isDesktop) {
+      window.mindNestDesktop.notify(title, item.title, item.id);
+    } else if ('Notification' in window && Notification.permission === 'granted') {
+      const notification = new Notification(title, { body: item.title, tag: item.id, silent: true });
+      notification.onclick = () => { window.focus(); if (item.target_url) location.hash = item.target_url; notification.close(); };
+    }
   }
 
   function render() {

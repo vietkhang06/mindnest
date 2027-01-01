@@ -10,11 +10,14 @@
 
 - Tauri 2 đóng gói giao diện hiện tại thành ứng dụng desktop; không cần bundler frontend hoặc web server cục bộ.
 - Một cửa sổ chính có thể thay đổi kích thước, icon Windows, CSP giới hạn và installer NSIS/MSI.
-- Tauri không cấp quyền filesystem, shell hay updater.
+- Tauri không cấp quyền filesystem hoặc shell; updater chỉ được gọi qua hai lệnh native kiểm tra/cài bản đã ký.
 - Endpoint mặc định là API cục bộ `127.0.0.1:38701`; người dùng có thể đổi sang API HTTPS trong hộp thoại đồng bộ.
 - Backend chỉ cho phép các Tauri origin đã cấu hình. Refresh cookie dùng `SameSite=None; Secure` cho đúng Tauri origin; web giữ `SameSite=Lax`.
 - Workflow GitHub Actions build installer Windows x64 và lưu artifact 14 ngày.
 - Access token desktop được lưu trong Windows Credential Manager thông qua lệnh Rust Tauri. Refresh token vẫn ở cookie `HttpOnly` của WebView. Đăng xuất xóa credential; nếu Credential Manager lỗi, access token chỉ tồn tại trong bộ nhớ phiên và UI báo trạng thái.
+- Windows native toast dùng Tauri notification plugin cho reminder và thông báo sync; quyền được xin khi bật nhắc lịch.
+- Tauri updater kiểm tra release khi mở app, hiển thị phiên bản để người dùng xác nhận rồi cài bản đã ký và khởi động lại.
+- Release workflow chạy theo tag `v*`, tạo NSIS installer đã ký cùng `latest.json` trên GitHub Releases. App version hiện là `0.2.0`.
 
 ## Phát triển
 
@@ -35,12 +38,14 @@ Installer `.exe` NSIS và `.msi` nằm tại `desktop/src-tauri/target/release/b
 - Credential Manager chỉ lưu access token. Cookie refresh vẫn được WebView quản lý và được gửi kèm request tới API.
 - Ứng dụng đánh dấu đăng xuất cục bộ trước khi xóa credential để cookie còn sót khi offline không tự khôi phục phiên ở lần mở tiếp theo.
 - CSP giới hạn script cùng origin; kết nối chỉ tới API HTTPS và API loopback.
-- Browser Web Notification, cập nhật tự động, ký code/installer, macOS/Linux, deep link native, crash telemetry và tối ưu RAM/startup là phần tiếp theo.
-- Workflow hiện tạo artifact CI, chưa phải public release. Installer chưa được ký số.
+- Updater cần GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY`. Workflow release kiểm tra secret và từ chối publish nếu chưa cấu hình.
+- Windows installer không có Authenticode code-signing certificate; updater installer được ký bằng Tauri minisign để xác thực tính toàn vẹn.
+- Reminder cục bộ chỉ chạy khi app đang mở; native background service chưa được thêm.
+- Bản desktop `0.1.0` phát hành trước khi tích hợp updater cần cài lại thủ công lên `0.2.0`; những bản tiếp theo dùng updater.
 
 ## Xác minh
 
-- `npm ci` đã cài dependency desktop.
-- `npm run tauri -- build --bundles nsis` compile Rust và tạo NSIS `.exe` thành công; bản release hiện tại khoảng 1.82 MiB.
-- Lệnh build đầy đủ compile được app và tạo NSIS, nhưng bước MSI cục bộ dừng ở WiX ICE09 vì Windows Installer Service không truy cập được trong môi trường build này.
-- Kiểm tra runtime thực tế việc ghi/đọc credential trên máy Windows vẫn cần thao tác đăng nhập trong ứng dụng.
+- `cargo check --release` compile các lệnh native cùng plugin notification/updater.
+- `npm run tauri -- build --bundles nsis` tạo NSIS `.exe` thường; release config tạo NSIS `.exe` và `.exe.sig` có chữ ký.
+- GitHub Release workflow đòi hỏi `TAURI_SIGNING_PRIVATE_KEY`; việc đưa khóa vào Actions secret đang chờ chủ repo xác nhận.
+- Kiểm tra runtime toast và cài một bản update thực tế cần cài release `0.2.0` rồi phát hành tag kế tiếp.

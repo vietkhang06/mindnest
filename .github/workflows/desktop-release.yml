@@ -1,0 +1,97 @@
+name: Desktop Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to release (for example v0.2.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows-x64:
+    name: Sign and publish Windows update
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Validate release signing and version
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:TAURI_SIGNING_PRIVATE_KEY)) {
+            throw 'Configure the TAURI_SIGNING_PRIVATE_KEY repository Actions secret before publishing a desktop release.'
+          }
+          $config = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $tagVersion = '${{ inputs.tag || github.ref_name }}'.TrimStart('v')
+          if ($config.version -ne $tagVersion) {
+            throw "Release tag v$tagVersion must match tauri.conf.json version $($config.version)."
+          }
+
+      - name: Install frontend tooling
+        run: npm ci
+
+      - name: Build signed Tauri installers
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: npm run build -- --config src-tauri/tauri.release.conf.json
+
+      - name: Create updater manifest
+        shell: pwsh
+        run: |
+          $version = '${{ inputs.tag || github.ref_name }}'.TrimStart('v')
+          $bundle = Get-ChildItem "src-tauri/target/release/bundle/nsis" -Filter "*.exe" | Select-Object -First 1
+          if (-not $bundle) { throw 'Tauri did not produce the signed NSIS updater installer.' }
+          $signaturePath = "$($bundle.FullName).sig"
+          if (-not (Test-Path $signaturePath)) { throw 'Tauri did not produce the NSIS signature.' }
+          $signature = (Get-Content $signaturePath -Raw).Trim()
+          $downloadUrl = "https://github.com/${{ github.repository }}/releases/download/v$version/$($bundle.Name)"
+          $manifest = @{
+            version = $version
+            notes = "mindNest $version for Windows x64"
+            pub_date = [DateTime]::UtcNow.ToString('o')
+            platforms = @{
+              'windows-x86_64' = @{ signature = $signature; url = $downloadUrl }
+            }
+          } | ConvertTo-Json -Depth 5
+          Set-Content -Path latest.json -Value $manifest -Encoding utf8NoBOM
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: mindNest ${{ inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          files: |
+            desktop/src-tauri/target/release/bundle/nsis/*
+            desktop/src-tauri/target/release/bundle/msi/*
+            desktop/latest.json
