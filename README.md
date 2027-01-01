@@ -62,7 +62,12 @@
 - Staging Compose có Caddy HTTPS, health checks, giới hạn tài nguyên và secret file.
 - Mục tiêu nền tảng: web app, desktop app bằng Tauri và mobile app.
 
-> AI Agent và connector ngoài (GitHub, Google Calendar/Drive/Sheets...) nằm trong các giai đoạn tiếp theo; hiện chưa được xem là tích hợp hoàn chỉnh.
+### AI Agent và GitHub
+
+- Agent tìm trong dữ liệu workspace đã đồng bộ và đính citation; có thể dùng model OpenAI-compatible qua server config hoặc chạy retrieval fallback khi chưa cấu hình model.
+- Draft task chỉ được ghi vào workspace sau khi người dùng duyệt.
+- GitHub connector nhận token fine-grained read-only, mã hóa token ở server và nhập open PR/issue của một repo đã chọn.
+- GitHub signed webhook và digest tóm tắt 24 giờ theo yêu cầu đã có; scheduled polling/notification, Google connectors và digest gửi theo lịch vẫn đang phát triển. Xem [Giai đoạn 5](docs/MINDNEST_PHASE5_AGENT_CONNECTORS.md).
 
 ## Bắt đầu
 

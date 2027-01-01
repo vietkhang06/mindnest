@@ -54,15 +54,17 @@ Sản phẩm hướng tới web, desktop (Tauri) và mobile (React Native/Expo),
 
 **Tiêu chí baseline đã xác minh:** API chạy bằng role PostgreSQL không có superuser/BYPASSRLS; workspace isolation, stale-version conflict, pull/push, readiness và dump/restore vào database tạm riêng đã được kiểm tra trên PostgreSQL/Redis local. Cấu hình staging/TLS đã dựng nhưng chưa triển khai public vì chưa có domain/DNS/host; còn cần secret manager, backup định kỳ ngoài máy, telemetry/alerting, object storage, refresh/keychain native, email verification/reset password và chia version theo entity thay vì snapshot key.
 
-## Giai đoạn 5 — AI Agent và connectors
+## Giai đoạn 5 — AI Agent và connectors (phần nền đã triển khai)
 
 **Đầu vào:** backend ACL, connector policy và model/provider decision.
 
-**Phần việc:** retrieval có ACL/citation; tool registry; approval flow; GitHub trước, Google Calendar kế tiếp; webhook/polling; daily digest.
+**Phần đã triển khai:** retrieval theo workspace/RLS và citation, tùy chọn OpenAI-compatible provider, audit run, preview/approve/reject task action, connector GitHub PAT read-only với token mã hóa AES-256-GCM, manual sync open PR/issue và inbox deep-link. API và migration ở `backend/src/agent.ts`, `backend/src/connectors.ts` và `backend/migrations/0003_agent_connectors.sql`; hướng dẫn tại `docs/MINDNEST_PHASE5_AGENT_CONNECTORS.md`.
 
-**Đầu ra:** Agent có trích nguồn, connector status, inbox/digest, action preview/approval và audit trail.
+**Phần còn lại:** tool registry tổng quát; GitHub App/OAuth, scheduled polling/notifications; digest đang tổng hợp theo yêu cầu nhưng chưa gửi theo lịch; Google Calendar; nhiều repo và connector status UX tổng quát.
 
-**Tiêu chí hoàn tất:** Agent không truy cập chéo workspace; mọi kết luận grounded có citation; side effect external cần approval; webhook replay không nhân đôi dữ liệu.
+**Đầu ra:** Agent có citation và fallback rõ ràng khi thiếu model, GitHub inbox có status/deep-link, task action cần duyệt, audit trail, verified webhook và idempotent delivery, digest 24h theo yêu cầu. Digest schedule và connector mở rộng chưa hoàn thành.
+
+**Tiêu chí hoàn tất:** Agent không truy cập chéo workspace; mọi kết luận grounded có citation; side effect external cần approval; webhook replay không nhân đôi dữ liệu. Code path đã được dựng, nhưng chưa có automated workspace-isolation/webhook replay test và staging công khai để xác minh end-to-end.
 
 ## Giai đoạn 6 — Phát hành đa nền tảng
 

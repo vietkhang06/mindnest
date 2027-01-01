@@ -15,10 +15,15 @@ $admin = New-HexSecret 32
 $app = New-HexSecret 32
 $redis = New-HexSecret 32
 $token = New-HexSecret 64
+$connectorKey = New-HexSecret 32
+$githubWebhook = New-HexSecret 32
 Write-Secret 'postgres_admin_password' $admin
 Write-Secret 'app_database_password' $app
 Write-Secret 'redis_password' $redis
 Write-Secret 'access_token_secret' $token
+Write-Secret 'connector_encryption_key' $connectorKey
+Write-Secret 'github_webhook_secret' $githubWebhook
+Write-Secret 'agent_api_key' ''
 Write-Secret 'database_url' "postgres://mindnest_app:${app}@postgres:5432/mindnest"
 Write-Secret 'redis_url' "redis://:${redis}@redis:6379"
 Write-Secret 'migration_database_url' "postgres://mindnest:${admin}@postgres:5432/mindnest"

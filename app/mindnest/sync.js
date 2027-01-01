@@ -40,6 +40,7 @@
     if(!response.ok){const error=new Error(data?.error?.message||t('errorGeneric'));error.status=response.status;error.data=data;throw error}
     return data;
   }
+  window.mindNestApi={call,isSignedIn:()=>Boolean(accessToken),syncNow,openSignIn:()=>dialog.showModal()};
   function saveSession(data){const localWorkspace=rawGet.call(localStorage,'mn.sync.workspaceId');if(localWorkspace&&localWorkspace!==data.user.workspaceId){const e=new Error(t('accountMismatch'));e.code='WORKSPACE_MISMATCH';throw e}rawSet.call(localStorage,'mn.sync.workspaceId',data.user.workspaceId);accessToken=data.accessToken;$('#sync-session').hidden=false;$('#sync-auth-form').hidden=true;$('#sync-auth-tabs').hidden=true;$('#sync-account-label').textContent=`${data.user.displayName} · ${data.user.email}`;const ws=$('.workspace-label b'),profile=$('.profile b'),email=$('.profile small');if(ws)ws.textContent=data.user.displayName;if(profile)profile.textContent=data.user.displayName;if(email)email.textContent=data.user.email;setState(t('connected'));}
   function clearSession(){accessToken=null;$('#sync-session').hidden=true;$('#sync-auth-form').hidden=false;$('#sync-auth-tabs').hidden=false;}
   async function refresh(){try{const data=await call('/auth/refresh',{method:'POST'});saveSession(data);return true}catch(error){if(error?.code==='WORKSPACE_MISMATCH')fetch(endpoint()+'/auth/logout',{method:'POST',credentials:'include'}).catch(()=>{});clearSession();return false}}

@@ -8,6 +8,8 @@ x-app-environment: &app_environment
   ACCESS_TOKEN_TTL_SECONDS: 900
   REFRESH_TOKEN_TTL_DAYS: 30
   CORS_ORIGINS: https://${MINDNEST_DOMAIN:?Set MINDNEST_DOMAIN in .env.staging}
+  AGENT_API_URL: ${AGENT_API_URL:-https://api.openai.com/v1/chat/completions}
+  AGENT_MODEL: ${AGENT_MODEL:-replace-with-model-id}
 
 services:
   postgres:
@@ -57,6 +59,9 @@ services:
     environment:
       <<: *app_environment
       ACCESS_TOKEN_SECRET_FILE: /run/secrets/access_token_secret
+      CONNECTOR_ENCRYPTION_KEY_FILE: /run/secrets/connector_encryption_key
+      GITHUB_WEBHOOK_SECRET_FILE: /run/secrets/github_webhook_secret
+      AGENT_API_KEY_FILE: /run/secrets/agent_api_key
     command: ["node", "dist/server.js"]
     expose: ["38701"]
     depends_on:
@@ -71,7 +76,7 @@ services:
     read_only: true
     tmpfs: ["/tmp:rw,noexec,nosuid,size=16m"]
     cap_drop: ["ALL"]
-    secrets: [database_url,redis_url,access_token_secret]
+    secrets: [database_url,redis_url,access_token_secret,connector_encryption_key,github_webhook_secret,agent_api_key]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 384m
     pids_limit: 128
@@ -85,6 +90,7 @@ services:
     init: true
     environment:
       <<: *app_environment
+      CONNECTOR_ENCRYPTION_KEY_FILE: /run/secrets/connector_encryption_key
     command: ["node", "dist/worker.js"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -95,6 +101,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     mem_limit: 320m
     pids_limit: 96
+    secrets: [connector_encryption_key]
     networks: [stage]
 
   migrate:
@@ -159,6 +166,12 @@ secrets:
     file: ./secrets/staging/redis_password
   access_token_secret:
     file: ./secrets/staging/access_token_secret
+  connector_encryption_key:
+    file: ./secrets/staging/connector_encryption_key
+  github_webhook_secret:
+    file: ./secrets/staging/github_webhook_secret
+  agent_api_key:
+    file: ./secrets/staging/agent_api_key
   database_url:
     file: ./secrets/staging/database_url
   redis_url:

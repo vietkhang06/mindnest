@@ -7,7 +7,7 @@ try {
   $domain = if ($domainLine) { $domainLine.Substring('MINDNEST_DOMAIN='.Length).Trim() } else { '' }
   if ($domain -notmatch '^(?=.{4,253}$)[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])\.[A-Za-z]{2,63}$' -or $domain -eq 'staging.example.com') { throw 'Set MINDNEST_DOMAIN to a real public hostname with DNS pointed at this host.' }
   $secretRoot = Join-Path $PSScriptRoot 'secrets\staging'
-  $required = @('postgres_admin_password','app_database_password','redis_password','access_token_secret','database_url','redis_url','migration_database_url')
+  $required = @('postgres_admin_password','app_database_password','redis_password','access_token_secret','connector_encryption_key','github_webhook_secret','agent_api_key','database_url','redis_url','migration_database_url')
   $missing = @($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $secretRoot $_)) })
   if ($missing.Count) { throw 'Run backend\New-StagingSecrets.ps1 before starting staging.' }
   $compose = @('--env-file','.env.staging','-f','docker-compose.staging.yml')
